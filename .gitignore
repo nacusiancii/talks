@@ -1,0 +1,5 @@
+# downloaded video, raw captions, candidate frames, contact sheets: all regenerable
+.work/
+# rebuilt from transcript.md + slides/ with the pdf script
+*/transcript.pdf
+*/pages/

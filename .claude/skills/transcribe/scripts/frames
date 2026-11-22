@@ -1,0 +1,63 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# dependencies = ["imageio-ffmpeg", "pillow"]
+# ///
+"""frames <talk-folder>             scene-detect slide changes, grab a frame 3s in and every 10s, drop repeats, build contact sheets
+   frames <talk-folder> --at 12:34 1:02:03 ...   grab frames at exact times (re-grab misses) -> next fix-NN.jpg
+Frames land in .work/frames/HH-MM-SS.jpg, sheets in .work/sheet-NN.jpg (each tile labelled with its time)."""
+import re, subprocess, sys
+from pathlib import Path
+import imageio_ffmpeg
+from PIL import Image, ImageDraw, ImageFont
+
+FF = imageio_ffmpeg.get_ffmpeg_exe()
+dir = Path(sys.argv[1]); w = dir / ".work"; video = w / "video.mp4"; out = w / "frames"
+out.mkdir(parents=True, exist_ok=True)
+
+def secs(t): 
+    p = [float(x) for x in t.split(":")]; return sum(v * 60 ** i for i, v in enumerate(reversed(p)))
+def name(s): s = int(s); return f"{s//3600:02d}-{s%3600//60:02d}-{s%60:02d}"
+def grab(s):
+    f = out / f"{name(s)}.jpg"
+    subprocess.run([FF, "-v", "error", "-y", "-ss", f"{s:.2f}", "-i", str(video), "-frames:v", "1", "-q:v", "3", str(f)], check=True)
+    return f
+
+if "--at" in sys.argv:
+    files = [grab(secs(t)) for t in sys.argv[sys.argv.index("--at") + 1:]]
+    prefix = f"fix-{len(list(w.glob('fix-*.jpg'))) + 1:02d}"     # each round gets its own sheet
+else:
+    scenes = w / "scenes.tsv"          # cached: scene scoring is the slow part (~1 min per 20 min of video)
+    if not scenes.exists():
+        log = subprocess.run([FF, "-hide_banner", "-i", str(video), "-an", "-vf", "scale=320:-1,select='gt(scene,0.05)',metadata=print",
+                              "-f", "null", "-"], capture_output=True, text=True).stderr
+        rows = re.findall(r"pts_time:([\d.]+)\s.*?scene_score=([\d.]+)", log, re.S)
+        scenes.write_text("".join(f"{t}\t{v}\n" for t, v in rows))
+    cuts = [0.0] + [float(t) for t, v in (l.split() for l in scenes.read_text().splitlines()) if float(v) >= 0.1]
+    # a frame 3s into each stretch between cuts (>= 2s long), then every 10s: cross-fades never register as a cut
+    times = []
+    for a, b in zip(cuts, cuts[1:] + [cuts[-1] + 10]):
+        if b - a >= 2: times += [min(a + 3, (a + b) / 2)] + [t for t in range(int(a) + 13, int(b) - 1, 10)]
+    for old in out.glob("*.jpg"): old.unlink()
+    files, prev = [], None
+    for t in times:
+        f = grab(t)
+        thumb = Image.open(f).convert("L").resize((32, 18))
+        if prev and sum(abs(x - y) for x, y in zip(thumb.tobytes(), prev.tobytes())) / 576 < 4:
+            f.unlink(); continue                   # same picture as the last kept frame
+        files.append(f); prev = thumb
+    print(f"{len(files)} candidate slides")
+    prefix = "sheet"
+
+if prefix == "sheet":
+    for old in w.glob("sheet-*.jpg"): old.unlink()
+font = ImageFont.load_default(size=22)
+cols, tw, per = 4, 400, 24
+for n in range(0, len(files), per):
+    batch = files[n:n + per]
+    th = int(tw * 9 / 16); rows = (len(batch) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * tw, rows * (th + 30)), "white"); d = ImageDraw.Draw(sheet)
+    for i, f in enumerate(batch):
+        x, y = i % cols * tw, i // cols * (th + 30)
+        sheet.paste(Image.open(f).resize((tw - 6, th)), (x + 3, y))
+        d.text((x + 6, y + th + 2), f.stem.replace("-", ":"), fill="black", font=font)
+    p = w / (f"{prefix}-{n // per + 1:02d}.jpg" if prefix == "sheet" else f"{prefix}{'' if n == 0 else f'-{n // per + 1}'}.jpg"); sheet.save(p, quality=80); print(p)
