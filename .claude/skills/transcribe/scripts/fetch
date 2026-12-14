@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# fetch <video-url> <talk-folder>
+# fetch <video-url> <talk-folder> [--no-video]
 # Metadata, description, a 720p video-only mp4 and English captions into <talk-folder>/.work/
 # Captions come from youtube-transcript-api: yt-dlp's subtitle download hits HTTP 429.
 set -euo pipefail
 url=$1; dir=$2
 w="$dir/.work"; mkdir -p "$w"
-ytdlp() { uvx yt-dlp --js-runtimes node --no-progress "$@"; }
+ytdlp() { uvx yt-dlp --no-playlist --js-runtimes node --no-progress "$@"; }
 
 ytdlp --skip-download --write-info-json --write-description -o "$w/video" "$url"
 id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$w/video.info.json")
 echo "id: $id"
 
-uvx --from youtube-transcript-api youtube_transcript_api "$id" --languages en --format json > "$w/captions.json"
+uvx --from youtube-transcript-api youtube_transcript_api "$id" --languages en en-US en-GB --format json > "$w/captions.json"
 python3 "$(dirname "$0")/chunk.py" "$w/captions.json" > "$w/captions.txt"
 echo "captions: $(wc -l < "$w/captions.txt") chunks -> $w/captions.txt"
 
-[ -f "$w/video.mp4" ] || ytdlp -f 'bv*[height<=720][ext=mp4]/bv*[height<=720]' -o "$w/video.mp4" "$url"
+[ "${3:-}" = "--no-video" ] || [ -f "$w/video.mp4" ] || ytdlp -f 'bv*[height<=720][ext=mp4]/bv*[height<=720]' -o "$w/video.mp4" "$url"
 python3 - "$w/video.info.json" <<'PY'
 import json,sys; i=json.load(open(sys.argv[1]))
 print(f"title: {i['title']}\nchannel: {i.get('channel')}\nduration: {i['duration']//60}:{i['duration']%60:02d}\nurl: {i['webpage_url']}")

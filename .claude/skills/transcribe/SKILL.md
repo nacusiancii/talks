@@ -14,7 +14,7 @@ The scripts take care of the parts that break. Cleanup and picking slides are yo
 Scripts are in `.claude/skills/transcribe/scripts/` (call it `S`). Each takes the talk folder.
 
 ## 1. Fetch
-    S/fetch <url> <folder>
+    S/fetch <url> <folder>              # add --no-video for podcasts/streams with no slides
 This writes `.work/video.info.json`, `video.description`, `video.mp4` (720p, video only),
 `captions.json` and `captions.txt` (chunks of 25s or more that end at a sentence end
 when the captions are punctuated, `[mm:ss] text`). It prints title,
@@ -41,7 +41,10 @@ Talks with no slides (podcasts, live streams): skip this step.
 
 ## 3. Transcript
 Write `transcript.md` from `.work/captions.txt`. Use
-`katie-dill-raise-the-ceiling/transcript.md` as the template:
+`katie-dill-raise-the-ceiling/transcript.md` as the template (or
+`poteto-matt-pocock-live/transcript.md` for multi-speaker podcasts: `**[mm:ss] Name:**` on
+speaker changes, bare `**[mm:ss]**` on continuations, and note in the intro that speaker
+labels were worked out from the captions):
 
 - `# Title — Speaker, Org`, then one line of context (event, date, who the speaker is)
   and `Video: <url>`. Get these from the description/info.json and the title slide.
