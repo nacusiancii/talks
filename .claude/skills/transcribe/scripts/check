@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-# check <talk-folder>: every image/link target in transcript.md (and blog.md) exists; **[mm:ss]** stamps only go forward.
+# check <talk-folder>: every image/link target in transcript.md exists; **[mm:ss]** stamps only go forward.
 import re, sys
 from pathlib import Path
 d = Path(sys.argv[1]); bad = 0
-for md in ("transcript.md", "blog.md"):
-    p = d / md
-    if not p.exists(): continue
-    text = p.read_text()
-    for target in re.findall(r"\]\(([^)\s]+)\)", text):
-        if not re.match(r"https?://|#", target) and not (d / target).exists():
-            print(f"{md}: missing {target}"); bad += 1
-    if md == "transcript.md":
-        secs = lambda t: sum(int(v) * 60 ** i for i, v in enumerate(reversed(t.split(":"))))
-        stamps = [secs(t) for t in re.findall(r"\*\*\[([\d:]+)\]\*\*", text)]
-        for a, b in zip(stamps, stamps[1:]):
-            if b < a: print(f"{md}: timestamp goes back {a}s -> {b}s"); bad += 1
-        used = set(re.findall(r"slides/([^)\s]+)", text))
-        unused = [f.name for f in (d / "slides").glob("*")] if (d / "slides").exists() else []
-        for f in sorted(set(unused) - used): print(f"note: slides/{f} not used in transcript")
-        print(f"{len(stamps)} timestamps, {len(used)} slides")
+p = d / "transcript.md"
+if not p.exists():
+    print(f"missing {p}"); sys.exit(1)
+text = p.read_text()
+for target in re.findall(r"\]\(([^)\s]+)\)", text):
+    if not re.match(r"https?://|#", target) and not (d / target).exists():
+        print(f"transcript.md: missing {target}"); bad += 1
+secs = lambda t: sum(int(v) * 60 ** i for i, v in enumerate(reversed(t.split(":"))))
+stamps = [secs(t) for t in re.findall(r"\*\*\[([\d:]+)\]", text)]
+for a, b in zip(stamps, stamps[1:]):
+    if b < a: print(f"transcript.md: timestamp goes back {a}s -> {b}s"); bad += 1
+used = set(re.findall(r"slides/([^)\s]+)", text))
+unused = [f.name for f in (d / "slides").glob("*")] if (d / "slides").exists() else []
+for f in sorted(set(unused) - used): print(f"note: slides/{f} not used in transcript")
+print(f"{len(stamps)} timestamps, {len(used)} slides")
 print("ok" if not bad else f"{bad} problems"); sys.exit(bool(bad))

@@ -1,12 +1,12 @@
 ---
 name: transcribe
-description: Turn a YouTube talk or podcast into a talk folder in this repo, with a cleaned transcript.md (timestamped paragraphs, section headings, slide frames, cleanup notes), slides/, transcript.pdf and pages/, and optionally a critical blog.md. Use when given a video URL to transcribe, or asked to redo or fix one of the talk folders.
+description: Turn a YouTube talk or podcast into a talk folder in this repo, with a cleaned transcript.md (timestamped paragraphs, section headings, slide frames, cleanup notes), slides/, transcript.pdf and pages/. Use when given a video URL to transcribe, or asked to redo or fix one of the talk folders.
 ---
 
 # transcribe
 
 Input: a video URL. Output: `<repo>/<speaker-slug>-<title-slug>/` with
-`transcript.md`, `slides/`, `transcript.pdf`, `pages/` (and `blog.md` if asked).
+`transcript.md`, `slides/`, `transcript.pdf`, `pages/`.
 Scratch goes in `<folder>/.work/` (gitignored). `transcript.pdf` and `pages/` are
 gitignored too, since `pdf` rebuilds them.
 
@@ -63,8 +63,3 @@ Write `transcript.md` from `.work/captions.txt`. Use
     S/pdf <folder>      # transcript.pdf + pages/page-NN.png
     S/check <folder>    # links resolve, timestamps go forward, lists unused slides
 Look at a couple of `pages/` PNGs. Fix anything `check` reports.
-
-## 5. Blog (only if asked)
-Delegate to Gemini 4 Neon (antigravity provider) with `delegate_task`, using the brief in
-`blog-brief.md` with the folder path filled in. When it returns, run `S/check <folder>`
-(it checks blog.md links too) and spot-check that 3–4 of its quotes appear in transcript.md.
