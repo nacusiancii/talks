@@ -3,3 +3,4 @@
 # rebuilt from transcript.md + slides/ with the pdf script
 */transcript.pdf
 */pages/
+__pycache__/
